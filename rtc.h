@@ -9,7 +9,7 @@ extern DateTime lastNtpTime;
 
 void rtc_Init();
 void set_Rtc();
-void syncRTCwithNTP();
+bool syncRTCwithNTP();
 bool isTimeValid();
 DateTime getNow();
 

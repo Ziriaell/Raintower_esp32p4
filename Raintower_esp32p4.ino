@@ -5,6 +5,7 @@
 #include "config.h"
 #include "actuators.h"
 #include "ds18b20.h"
+#include "homeassistant.h"
 #include "lcd.h"
 #include "logger.h"
 #include "mqtt.h"
@@ -72,6 +73,7 @@ void loop() {
   DateTime now = getNow();
   network_Loop();
   mqtt_Loop();
+  homeassistant_Loop();
   sensors_Loop();
   OTA_Loop();
   lcd_Loop();

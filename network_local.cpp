@@ -9,6 +9,14 @@ static bool eth_connected = false;
 static int lastIf = 0;
 static unsigned long lastReconnect = 0;
 
+static bool wifiStateInitialized = false;
+static bool wifiWasConnected = false;
+
+static bool wifiLossTimerStarted = false;
+static unsigned long wifiLostSince = 0;
+static unsigned long lastWifiReconnectAttempt = 0;
+
+
 extern void mqtt_Reconnect();
 
 bool isWifiConnected() {
@@ -177,6 +185,73 @@ extern void mqtt_Reconnect();
 
 void network_Loop() {
 
+  // ===== КОНТРОЛЬ WI-FI =====
+
+  bool wifiNow = isWifiConnected();
+
+  // Первичная инициализация состояния
+  if (!wifiStateInitialized) {
+
+    wifiStateInitialized = true;
+    wifiWasConnected = wifiNow;
+
+    if (!wifiNow) {
+      wifiLostSince = millis();
+      wifiLossTimerStarted = true;
+    }
+  }
+
+  // Wi-Fi подключен
+  if (wifiNow) {
+
+    if (!wifiWasConnected) {
+
+      Serial.println("Wi-Fi подключение восстановлено");
+      logInfo("Wi-Fi подключение восстановлено");
+    }
+
+    wifiWasConnected = true;
+
+    wifiLossTimerStarted = false;
+    wifiLostSince = 0;
+    lastWifiReconnectAttempt = 0;
+  }
+
+  // Wi-Fi отключен
+  else {
+
+    if (wifiWasConnected) {
+
+      Serial.println("Wi-Fi соединение потеряно");
+      logError("Wi-Fi соединение потеряно");
+
+      wifiWasConnected = false;
+
+      wifiLostSince = millis();
+      wifiLossTimerStarted = true;
+      lastWifiReconnectAttempt = 0;
+    }
+
+    // Через 10 секунд начинаем повторные попытки подключения
+    if (wifiLossTimerStarted &&
+        millis() - wifiLostSince >= 10000) {
+
+      // Повторяем попытку каждые 15 секунд
+      if (lastWifiReconnectAttempt == 0 ||
+          millis() - lastWifiReconnectAttempt >= 15000) {
+
+        lastWifiReconnectAttempt = millis();
+
+        Serial.println("Попытка восстановления Wi-Fi...");
+        logInfo("Попытка восстановления Wi-Fi");
+
+        WiFi.reconnect();
+      }
+    }
+  }
+
+  // ===== МОНИТОРИНГ СЕТЕВЫХ ИНТЕРФЕЙСОВ =====
+
   int nowIf = getActiveInterface();
   static int lastDefaultIf = 0;
 
@@ -194,7 +269,6 @@ void network_Loop() {
     Serial.println("Сетевой интерфейс изменен");
     logDebug("Сетевой интерфейс изменен");
 
-    // reconnect только если сеть есть
     if (nowIf != 0) {
 
       if (millis() - lastReconnect > 5000) {

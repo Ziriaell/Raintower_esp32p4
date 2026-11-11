@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 
+void homeassistant_Loop();
 void homeassistant_OnConnect();
 void homeassistantCallback(char* topic,
                            uint8_t* payload,

@@ -71,27 +71,41 @@ bool isTimeValid() {
   return timeValid;
 }
 
-void syncRTCwithNTP() {
-  if (isNetworkReady()) {
-    timeClient.begin();
-    updateDefaultInterface();
-    if (timeClient.forceUpdate()) {
-      unsigned long epochTime = timeClient.getEpochTime();
-      lastNtpTime = DateTime(epochTime);
-      lastNtpMillis = millis();
-      if (rtcAvailable) {
-        rtc.adjust(DateTime(epochTime));
-      }
-      timeValid = true;
-      loggerSetRTCReady(true);
-      Serial.println("Часы синхронизированны с NTP");
-      logInfo("Часы синхронизированны с NTP");
-    } else {
-      Serial.println("Не удалось синхронизироваться");
-      logInfo("Не удалось синхронизироваться");
-    }
+bool syncRTCwithNTP() {
+  if (!isNetworkReady()) {
+    Serial.println("NTP: нет подключения к сети");
+    logError("NTP: нет подключения к сети");
+    return false;
   }
+
+  timeClient.begin();
+  updateDefaultInterface();
+
+  if (timeClient.forceUpdate()) {
+    unsigned long epochTime = timeClient.getEpochTime();
+
+    lastNtpTime = DateTime(epochTime);
+    lastNtpMillis = millis();
+
+    if (rtcAvailable) {
+      rtc.adjust(DateTime(epochTime));
+    }
+
+    timeValid = true;
+    loggerSetRTCReady(true);
+
+    Serial.println("Часы синхронизированы с NTP");
+    logInfo("Часы синхронизированы с NTP");
+
+    return true;
+  }
+
+  Serial.println("Не удалось синхронизироваться с NTP");
+  logError("Не удалось синхронизироваться с NTP");
+
+  return false;
 }
+
 
 void set_Rtc() {
   if (!rtcAvailable) {

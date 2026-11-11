@@ -9,8 +9,6 @@ extern SunSet sun;
 
 void actuators_Init();
 void actuators_Loop(DateTime now);
-void calculateLightingNeeds(DateTime now);
-void controlLighting(DateTime now);
 
 void SetPowerKey(uint8_t channel, bool state);
 void SetRelay(uint8_t channel, bool state);

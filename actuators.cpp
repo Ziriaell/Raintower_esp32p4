@@ -20,64 +20,7 @@ SunSet sun;
 iarduino_I2C_Relay POWER_KEYS(POWER_KEYS_ADDRESS);
 iarduino_I2C_Relay RELAY(RELAY_ADDRESS);
 
-void actuators_Init() {
-  RELAY.begin();
-  POWER_KEYS.begin();
-  RELAY.digitalWrite(ALL_CHANNEL, LOW);
-  POWER_KEYS.digitalWrite(ALL_CHANNEL, LOW);
-  sun.setPosition(LATITUDE, LONGITUDE, TIMEZONE);
-  Serial.println("Инициализация системы управления исполнительными устройствами окончена");
-  logInfo("Инициализация системы управления исполнительными устройствами окончена");
-}
-
-void actuators_Loop(DateTime now) {
-  // Расчёт расписания при старте и при смене даты
-  static int lastYear = -1;
-  static int lastMonth = -1;
-  static int lastDay = -1;
-
-  if (now.year() != lastYear || now.month() != lastMonth || now.day() != lastDay) {
-
-    lastYear = now.year();
-    lastMonth = now.month();
-    lastDay = now.day();
-
-    calculateLightingNeeds(now);
-  }
-
-  // Периодическая проверка досветки
-  static unsigned long lastLightCheck = 0;
-  unsigned long currentMillis = millis();
-
-  if (currentMillis - lastLightCheck >= LIGHT_CHECK_INTERVAL) {
-    lastLightCheck = currentMillis;
-    controlLighting(now);
-  }
-}
-
-void SetPowerKey(uint8_t channel, bool state) {
-  if (channel < 1 || channel > 4)
-    return;
-
-  POWER_KEYS.digitalWrite(channel, state);
-}
-
-void SetRelay(uint8_t channel, bool state) {
-  if (channel < 1 || channel > 2)
-    return;
-
-  RELAY.digitalWrite(channel, state);
-}
-
-bool GetRelay(uint8_t channel) {
-  return RELAY.digitalRead(channel);
-}
-
-bool GetPowerKey(uint8_t channel) {
-  return POWER_KEYS.digitalRead(channel);
-}
-
-void calculateLightingNeeds(DateTime now) {
+static void calculateLightingNeeds(DateTime now) {
   sun.setCurrentDate(now.year(), now.month(), now.day());
 
   float sunrise = sun.calcSunrise();
@@ -142,8 +85,7 @@ void calculateLightingNeeds(DateTime now) {
   Serial.println("===========================================");
 }
 
-
-void controlLighting(DateTime now) {
+static void controlLighting(DateTime now) {
   int currentMinutes = now.hour() * 60 + now.minute();
 
   int morningStart =
@@ -222,3 +164,59 @@ void controlLighting(DateTime now) {
   }
 }
 
+void actuators_Init() {
+  RELAY.begin();
+  POWER_KEYS.begin();
+  RELAY.digitalWrite(ALL_CHANNEL, LOW);
+  POWER_KEYS.digitalWrite(ALL_CHANNEL, LOW);
+  sun.setPosition(LATITUDE, LONGITUDE, TIMEZONE);
+  Serial.println("Инициализация системы управления исполнительными устройствами окончена");
+  logInfo("Инициализация системы управления исполнительными устройствами окончена");
+}
+
+void actuators_Loop(DateTime now) {
+  // Расчёт расписания при старте и при смене даты
+  static int lastYear = -1;
+  static int lastMonth = -1;
+  static int lastDay = -1;
+
+  if (now.year() != lastYear || now.month() != lastMonth || now.day() != lastDay) {
+
+    lastYear = now.year();
+    lastMonth = now.month();
+    lastDay = now.day();
+
+    calculateLightingNeeds(now);
+  }
+
+  // Периодическая проверка досветки
+  static unsigned long lastLightCheck = 0;
+  unsigned long currentMillis = millis();
+
+  if (currentMillis - lastLightCheck >= LIGHT_CHECK_INTERVAL) {
+    lastLightCheck = currentMillis;
+    controlLighting(now);
+  }
+}
+
+void SetPowerKey(uint8_t channel, bool state) {
+  if (channel < 1 || channel > 4)
+    return;
+
+  POWER_KEYS.digitalWrite(channel, state);
+}
+
+void SetRelay(uint8_t channel, bool state) {
+  if (channel < 1 || channel > 2)
+    return;
+
+  RELAY.digitalWrite(channel, state);
+}
+
+bool GetRelay(uint8_t channel) {
+  return RELAY.digitalRead(channel);
+}
+
+bool GetPowerKey(uint8_t channel) {
+  return POWER_KEYS.digitalRead(channel);
+}

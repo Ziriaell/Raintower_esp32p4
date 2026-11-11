@@ -1,10 +1,18 @@
 #include <ArduinoJson.h>
 
 #include "homeassistant.h"
-#include "mqtt.h"
 #include "actuators.h"
 #include "logger.h"
+#include "mqtt.h"
+#include "rtc.h"
 
+static const char* NTP_SYNC_COMMAND_TOPIC =
+  "home/raintower/cmd/ntp_sync";
+
+static const char* NTP_SYNC_STATUS_TOPIC =
+  "home/raintower/status/ntp_sync";
+
+static volatile bool ntpSyncRequested = false;
 // ---------- описание MQTT switch ----------
 
 struct HASwitch {
@@ -126,6 +134,30 @@ static void publishDiscovery(const HASwitch& sw) {
     true);
 }
 
+static void publishNtpSyncDiscovery() {
+  StaticJsonDocument<512> doc;
+
+  doc["name"] = "Синхронизация времени NTP";
+  doc["uniq_id"] = "raintower_ntp_sync";
+  doc["cmd_t"] = NTP_SYNC_COMMAND_TOPIC;
+  doc["pl_prs"] = "PRESS";
+
+  JsonObject device = doc.createNestedObject("device");
+
+  device["ids"] = "raintower_controller";
+  device["name"] = "RainTower";
+  device["manufacturer"] = "DIY";
+  device["model"] = "ESP32-P4";
+
+  char topic[] =
+    "homeassistant/button/raintower_ntp_sync/config";
+
+  char payload[512];
+  serializeJson(doc, payload);
+
+  mqtt_client.publish(topic, payload, true);
+}
+
 // ---------------------------------------------------
 
 static void publishAllDiscovery() {
@@ -140,7 +172,10 @@ void homeassistant_OnConnect() {
   for (uint8_t i = 0; i < SWITCH_COUNT; i++)
     mqtt_client.subscribe(switches[i].commandTopic);
 
+  mqtt_client.subscribe(NTP_SYNC_COMMAND_TOPIC);
+
   publishAllDiscovery();
+  publishNtpSyncDiscovery();
 
   logInfo("Home Assistant connected");
 }
@@ -151,6 +186,13 @@ void homeassistantCallback(
   char* topic,
   uint8_t* payload,
   unsigned int length) {
+  // Запрос принудительной синхронизации времени
+  if (strcmp(topic, NTP_SYNC_COMMAND_TOPIC) == 0) {
+    if (length == 5 && memcmp(payload, "PRESS", 5) == 0) {
+      ntpSyncRequested = true;
+    }
+    return;
+  }
   String command;
 
   for (unsigned int i = 0; i < length; i++)
@@ -191,4 +233,34 @@ void homeassistantCallback(
 
   // Отправляем подтверждение состояния
   publishState(*sw, on);
+}
+
+
+void homeassistant_Loop() {
+  if (!ntpSyncRequested) {
+    return;
+  }
+
+  ntpSyncRequested = false;
+
+  Serial.println("Запрошена синхронизация времени NTP");
+  logInfo("Запрошена синхронизация времени NTP");
+
+  bool success = syncRTCwithNTP();
+
+  const char* result = success ? "success" : "error";
+
+  if (mqtt_client.connected()) {
+    mqtt_client.publish(
+      NTP_SYNC_STATUS_TOPIC,
+      result,
+      true
+    );
+  }
+
+  if (success) {
+    Serial.println("Результат NTP: SUCCESS");
+  } else {
+    Serial.println("Результат NTP: ERROR");
+  }
 }
