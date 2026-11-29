@@ -2,8 +2,9 @@
 #include <esp_system.h>
 #include <esp_err.h>
 
-#include "watchdog.h"
 #include "logger.h"
+
+#include "watchdog.h"
 
 void watchdog_Init() {
 

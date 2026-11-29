@@ -1,11 +1,13 @@
 #include <iarduino_I2C_Relay.h>
 
-#include "actuators.h"
+#include "config.h"
+#include "logger.h"
+#include "mqtt.h"
 #include "rtc.h"
 #include "SD.h"
-#include "logger.h"
-#include "config.h"
-#include "mqtt.h"
+#include "speaker.h"
+
+#include "actuators.h"
 
 int supplementMinutes = 0;
 int lastSyncedDay = -1;
@@ -199,18 +201,46 @@ void actuators_Loop(DateTime now) {
   }
 }
 
+// void SetPowerKey(uint8_t channel, bool state) {
+//   if (channel < 1 || channel > 4)
+//     return;
+
+//   POWER_KEYS.digitalWrite(channel, state);
+// }
+
+// void SetRelay(uint8_t channel, bool state) {
+//   if (channel < 1 || channel > 2)
+//     return;
+
+//   RELAY.digitalWrite(channel, state);
+// }
+
 void SetPowerKey(uint8_t channel, bool state) {
+
   if (channel < 1 || channel > 4)
     return;
 
+  bool previousState = GetPowerKey(channel);
+
   POWER_KEYS.digitalWrite(channel, state);
+
+  if (previousState != state) {
+    speaker_Play(state);
+  }
 }
 
 void SetRelay(uint8_t channel, bool state) {
+
   if (channel < 1 || channel > 2)
     return;
 
+  bool previousState = GetRelay(channel);
+
   RELAY.digitalWrite(channel, state);
+
+  if (previousState != state) {
+    speaker_Play(state);
+  }
 }
 
 bool GetRelay(uint8_t channel) {

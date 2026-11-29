@@ -12,14 +12,12 @@
 
 #define ETH_CLK_MODE    EMAC_CLK_EXT_IN
 
-// Название Wi-Fi сети (SSID)
+// ==== Wi-Fi ====
 #define WIFI_SSID      "ASUS-WLAN" 
-// Пароль для подключения к Wi-Fi
 #define WIFI_PASSWORD  "syicm29o"
 
 // ==== SD (SDMMC 4-bit) ====
 #define SD_ENABLE true
-
 #define SD_POWER_PIN   45
 #define SDMMC_D0       39
 #define SDMMC_D1       40
@@ -27,6 +25,19 @@
 #define SDMMC_D3       42
 #define SDMMC_CMD      44
 #define SDMMC_CLK      43
+
+// ==== SPEAKER ====
+#define AUDIO_PA       53
+#define I2S_MCLK       13
+#define I2S_BCLK       12
+#define I2S_LRCK       10
+#define I2S_DOUT       9
+
+#define ES8311_ADDRESS 0x18
+
+#define SAMPLE_RATE    16000
+#define TONE_FRAME     64
+#define TONE_AMPLITUDE 16000
 
 // ==== MQTT настройки ====
 // IP-адрес сервера MQTT-брокера

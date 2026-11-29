@@ -1,9 +1,10 @@
 #include <ArduinoOTA.h>
 
-#include "ota.h"
 #include "logger.h"
 #include "config.h"
 #include "watchdog.h"
+
+#include "ota.h"
 
 void OTA_Init() {
 
@@ -59,7 +60,6 @@ void OTA_Init() {
     });
 
     ArduinoOTA.begin();
-
     logInfo("OTA ready");
 }
 

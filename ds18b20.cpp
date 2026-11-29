@@ -1,10 +1,11 @@
-#include "ds18b20.h"
-#include "logger.h"
-#include "config.h"
-
 #include "OneWireNg_CurrentPlatform.h"
 #include "drivers/DSTherm.h"
 #include "utils/Placeholder.h"
+
+#include "logger.h"
+#include "config.h"
+
+#include "ds18b20.h"
 
 // ===== НАСТРОЙКИ =====
 #define OW_PIN WATER_TEMPERATURE_SENSOR_PIN
@@ -28,7 +29,6 @@ void ds18b20_Init()
     Serial.println("DS18B20 инициализован");
     logInfo("DS18B20 инициализован");
 
-    
 }
 
 // ===== ЧТЕНИЕ ТЕМПЕРАТУРЫ =====
@@ -37,10 +37,8 @@ float getWaterTemp()
     if (!initialized) return NAN;
 
     DSTherm drv(ow);
-
     // запускаем измерение
     drv.convertTempAll(DSTherm::MAX_CONV_TIME, PARASITE_POWER_ARG);
-
     // используем single sensor режим (как у тебя)
     static PlaceholderInit<DSTherm::Scratchpad> scrpd;
 

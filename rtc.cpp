@@ -1,9 +1,10 @@
 #include <NTPClient.h>
 
-#include "rtc.h"
-#include "network_local.h"
 #include "logger.h"
 #include "config.h"
+#include "network_local.h"
+
+#include "rtc.h"
 
 bool rtcAvailable = true;
 static bool timeValid = false;

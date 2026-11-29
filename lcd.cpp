@@ -1,4 +1,3 @@
-#include "lcd.h"
 #include "SD.h"
 #include "rtc.h"
 #include "mqtt.h"
@@ -6,6 +5,8 @@
 #include "sensors.h"
 #include "logger.h"
 #include "config.h"
+
+#include "lcd.h"
 
 LiquidCrystal_PCF8574 lcd(LCD_ADDRESS);
 
@@ -201,22 +202,16 @@ static void third_page() {
 }
 
 static void lcd_Enable() {
-
   lcd.setBacklight(255);
-
   lcdEnabled = true;
-
   lastLcdActivity = millis();
-
   lcd.clear();
-
   Serial.println("LCD включен");
 }
 
 static void lcd_Disable() {
 
   lcd.clear();
-
   lcd.setBacklight(0);
 
   lcdEnabled = false;

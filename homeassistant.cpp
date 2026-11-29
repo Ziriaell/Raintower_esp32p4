@@ -1,16 +1,24 @@
 #include <ArduinoJson.h>
 
-#include "homeassistant.h"
 #include "actuators.h"
 #include "logger.h"
 #include "mqtt.h"
 #include "rtc.h"
+#include "speaker.h"
+
+#include "homeassistant.h"
 
 static const char* NTP_SYNC_COMMAND_TOPIC =
   "home/raintower/cmd/ntp_sync";
 
 static const char* NTP_SYNC_STATUS_TOPIC =
   "home/raintower/status/ntp_sync";
+
+static const char* SPEAKER_VOLUME_COMMAND_TOPIC =
+  "home/raintower/cmd/speaker_volume";
+
+static const char* SPEAKER_VOLUME_STATE_TOPIC =
+  "home/raintower/status/speaker_volume";
 
 static volatile bool ntpSyncRequested = false;
 // ---------- описание MQTT switch ----------
@@ -158,6 +166,40 @@ static void publishNtpSyncDiscovery() {
   mqtt_client.publish(topic, payload, true);
 }
 
+static void publishSpeakerVolumeDiscovery() {
+
+  StaticJsonDocument<512> doc;
+
+  doc["name"] = "Громкость динамика";
+  doc["uniq_id"] = "raintower_speaker_volume";
+
+  doc["cmd_t"] = SPEAKER_VOLUME_COMMAND_TOPIC;
+  doc["stat_t"] = SPEAKER_VOLUME_STATE_TOPIC;
+
+  doc["min"] = 0;
+  doc["max"] = 100;
+  doc["step"] = 5;
+
+  doc["mode"] = "slider";
+  doc["unit_of_meas"] = "%";
+  doc["icon"] = "mdi:volume-high";
+
+  JsonObject device = doc.createNestedObject("device");
+
+  device["ids"] = "raintower_controller";
+  device["name"] = "RainTower";
+  device["manufacturer"] = "DIY";
+  device["model"] = "ESP32-P4";
+
+  char topic[] =
+    "homeassistant/number/raintower_speaker_volume/config";
+
+  char payload[512];
+
+  serializeJson(doc, payload);
+
+  mqtt_client.publish(topic, payload, true);
+}
 // ---------------------------------------------------
 
 static void publishAllDiscovery() {
@@ -167,12 +209,19 @@ static void publishAllDiscovery() {
 
 // ---------------------------------------------------
 
-
 void homeassistant_OnConnect() {
   for (uint8_t i = 0; i < SWITCH_COUNT; i++)
     mqtt_client.subscribe(switches[i].commandTopic);
 
   mqtt_client.subscribe(NTP_SYNC_COMMAND_TOPIC);
+  mqtt_client.subscribe(SPEAKER_VOLUME_COMMAND_TOPIC);
+
+  publishSpeakerVolumeDiscovery();
+
+  mqtt_client.publish(
+    SPEAKER_VOLUME_STATE_TOPIC,
+    String(speaker_GetVolume()).c_str(),
+    true);
 
   publishAllDiscovery();
   publishNtpSyncDiscovery();
@@ -186,17 +235,47 @@ void homeassistantCallback(
   char* topic,
   uint8_t* payload,
   unsigned int length) {
+
   // Запрос принудительной синхронизации времени
   if (strcmp(topic, NTP_SYNC_COMMAND_TOPIC) == 0) {
+
     if (length == 5 && memcmp(payload, "PRESS", 5) == 0) {
       ntpSyncRequested = true;
     }
+
     return;
   }
+
+  // Управление громкостью динамика
+  if (strcmp(topic, SPEAKER_VOLUME_COMMAND_TOPIC) == 0) {
+
+    String command;
+
+    for (unsigned int i = 0; i < length; i++) {
+      command += (char)payload[i];
+    }
+
+    int volume = command.toInt();
+
+    if (volume >= 0 && volume <= 100) {
+
+      speaker_SetVolume(volume);
+
+      mqtt_client.publish(
+        SPEAKER_VOLUME_STATE_TOPIC,
+        String(speaker_GetVolume()).c_str(),
+        true);
+    }
+
+    return;
+  }
+
+  // Обработка переключателей
   String command;
 
-  for (unsigned int i = 0; i < length; i++)
+  for (unsigned int i = 0; i < length; i++) {
     command += (char)payload[i];
+  }
 
   bool on = (command == "ON");
 
@@ -235,7 +314,6 @@ void homeassistantCallback(
   publishState(*sw, on);
 }
 
-
 void homeassistant_Loop() {
   if (!ntpSyncRequested) {
     return;
@@ -254,8 +332,7 @@ void homeassistant_Loop() {
     mqtt_client.publish(
       NTP_SYNC_STATUS_TOPIC,
       result,
-      true
-    );
+      true);
   }
 
   if (success) {

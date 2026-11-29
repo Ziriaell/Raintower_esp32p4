@@ -1,8 +1,9 @@
 #include <SD_MMC.h>
 
-#include "logger.h"
 #include "config.h"
 #include "rtc.h"
+
+#include "logger.h"
 
 // ===== НАСТРОЙКИ =====
 
@@ -19,13 +20,9 @@ static bool logReady = false;
 bool logger_Init() {
 
 #if LOG_TO_SD
-
   logFile = SD_MMC.open("/log.txt", FILE_APPEND);
-
   if (!logFile) {
-
     Serial.println("Не удалось открыть log.txt");
-
     return false;
   }
 
@@ -43,7 +40,6 @@ void logger_Close() {
 #if LOG_TO_SD
 
   if (logFile) {
-
     logFile.flush();
     logFile.close();
   }
@@ -54,7 +50,6 @@ void logger_Close() {
 // ===== RTC STATE =====
 
 void loggerSetRTCReady(bool ready) {
-
   rtcReady = ready;
 }
 
@@ -67,8 +62,7 @@ static String getTimestamp() {
   }
 
   DateTime now = getNow();
-
-  if (now.year() < 2023) {
+  if (now.year() < 2025) {
     return "[no-time]";
   }
 
@@ -90,7 +84,6 @@ static String getTimestamp() {
 
 static void writeLog(const String& level,
                      const String& msg) {
-
   String line =
     getTimestamp() + " [" + level + "] " + msg;
 
@@ -103,13 +96,9 @@ static void writeLog(const String& level,
 #if LOG_TO_SD
 
   if (logReady && logFile) {
-
     if (logFile.println(line)) {
-
       logFile.flush();
-
     } else {
-
       Serial.println("Ошибка записи в log.txt");
     }
   }
@@ -120,16 +109,13 @@ static void writeLog(const String& level,
 // ===== API =====
 
 void logInfo(const String& msg) {
-
   writeLog("INFO", msg);
 }
 
 void logError(const String& msg) {
-
   writeLog("ERROR", msg);
 }
 
 void logDebug(const String& msg) {
-
   writeLog("DEBUG", msg);
 }

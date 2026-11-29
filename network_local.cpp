@@ -1,8 +1,8 @@
-#include "network_local.h"
 #include "mqtt.h"
 #include "logger.h"
 #include "config.h"
 
+#include "network_local.h"
 // bool eth_connected = false;
 
 static bool eth_connected = false;

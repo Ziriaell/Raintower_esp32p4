@@ -2,6 +2,10 @@
 //  RainTower — контроллер аэропонной установки
 //  Плата: ESP32-P4-Module (ESP32-P4 + ESP32-C6 для Wi-Fi)
 // =====================================================================
+#ifndef BOARD_HAS_PSRAM
+#error "Для работы этой программы требуется включенная PSRAM (включите PSRAM в меню «Инструменты»)"
+#endif
+
 #include "config.h"
 #include "actuators.h"
 #include "ds18b20.h"
@@ -14,12 +18,13 @@
 #include "rtc.h"
 #include "SD.h"
 #include "sensors.h"
+#include "speaker.h"
 #include "telemetry.h"
 #include "watchdog.h"
 
 unsigned long now_millis, lastMsg, lastResetTime = 0;
-const unsigned long resetInterval = 86400000;
-unsigned long lastLightCheck = 0;
+// const unsigned long resetInterval = 86400000;
+// unsigned long lastLightCheck = 0;
 // const unsigned long rtcRetryInterval = 5UL * 60UL * 1000UL;  // 5 minutes
 
 void setup() {
@@ -56,6 +61,7 @@ void setup() {
   ds18b20_Init();
   sensors_Init();
   actuators_Init();
+  speaker_Init();
   mqtt_Init();
   OTA_Init();
   lcd.setCursor(0, 3);
@@ -63,7 +69,7 @@ void setup() {
   Serial.println("Система готова");
   logInfo("Система готова");
   logResetReason();
-  Serial.printf("Wi-Fi status после waitForWifi(): %d\n",(int)WiFi.status());
+  Serial.printf("Wi-Fi status после waitForWifi(): %d\n", (int)WiFi.status());
   Serial.printf("Wi-Fi IP: %s\n", WiFi.localIP().toString().c_str());
   Serial.println("============================================");
 }
@@ -73,12 +79,12 @@ void loop() {
   DateTime now = getNow();
   network_Loop();
   mqtt_Loop();
-  homeassistant_Loop();
-  sensors_Loop();
   OTA_Loop();
-  lcd_Loop();
-  telemetry_Loop();
+  sensors_Loop();
   actuators_Loop(now);
+  homeassistant_Loop();
+  telemetry_Loop();
+  lcd_Loop();
 
   if (now_millis - lastMsg > SENDING_INTERVAL_MINUTES * 60000) {
     lastMsg = now_millis;
@@ -89,9 +95,7 @@ void loop() {
       lastSyncedDay = -1;
     }
 
-    if ((now.dayOfTheWeek() == 0 ||
-         now.dayOfTheWeek() == 4) &&
-        lastSyncedDay != now.day()) {
+    if ((now.dayOfTheWeek() == 0 || now.dayOfTheWeek() == 4) && lastSyncedDay != now.day()) {
 
       Serial.println("Cинхронизация времени");
       logInfo("Синхронизация времени");

@@ -1,6 +1,3 @@
-
-#include "telemetry.h"
-
 #include <Arduino.h>
 #include <math.h>
 #include <stdio.h>
@@ -11,6 +8,8 @@
 #include "config.h"
 #include "rtc.h"
 #include "network_local.h"
+
+#include "telemetry.h"
 
 static unsigned long lastSend = 0;
 

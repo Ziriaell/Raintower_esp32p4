@@ -1,6 +1,7 @@
-#include "mqtt.h"
 #include "logger.h"
 #include "homeassistant.h"
+
+#include "mqtt.h"
 
 NetworkClient network_Client;
 PubSubClient mqtt_client(network_Client);
@@ -29,7 +30,7 @@ void mqtt_Reconnect() {
 
     lastReconnectAttempt = millis();
 
-    isWifiConnected();
+    // isWifiConnected();
 
     Serial.print("Подключение к MQTT серверу...");
     logInfo("Подключение к MQTT серверу...");
@@ -46,12 +47,10 @@ void mqtt_Reconnect() {
 
         Serial.print("Ошибка MQTT, rc=");
         Serial.println(mqtt_client.state());
-
         char buf[50];
         snprintf(buf, sizeof(buf),
                  "MQTT connect failed rc=%d",
                  mqtt_client.state());
-
         logError(buf);
     }
 }

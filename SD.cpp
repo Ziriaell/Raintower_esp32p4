@@ -1,8 +1,9 @@
 #include "FS.h"
-#include "SD_MMC.h"
-#include "SD.h"
 #include "logger.h"
 #include "config.h"
+
+#include "SD_MMC.h"
+#include "SD.h"
 
 static bool sdAvailable = false;
 
