@@ -249,23 +249,37 @@ void homeassistantCallback(
   // Управление громкостью динамика
   if (strcmp(topic, SPEAKER_VOLUME_COMMAND_TOPIC) == 0) {
 
-    String command;
+    // Допускаются только 1–3 цифры
+    if (length == 0 || length > 3) {
+      logError("Некорректная MQTT-команда громкости");
+      return;
+    }
+
+    int volume = 0;
 
     for (unsigned int i = 0; i < length; i++) {
-      command += (char)payload[i];
+
+      // Проверяем, что каждый символ является цифрой
+      if (payload[i] < '0' || payload[i] > '9') {
+        logError("Некорректная MQTT-команда громкости");
+        return;
+      }
+
+      volume = volume * 10 + (payload[i] - '0');
     }
 
-    int volume = command.toInt();
-
-    if (volume >= 0 && volume <= 100) {
-
-      speaker_SetVolume(volume);
-
-      mqtt_client.publish(
-        SPEAKER_VOLUME_STATE_TOPIC,
-        String(speaker_GetVolume()).c_str(),
-        true);
+    // Допустимый диапазон 0–100
+    if (volume > 100) {
+      logError("Громкость вне допустимого диапазона");
+      return;
     }
+
+    speaker_SetVolume(volume);
+
+    mqtt_client.publish(
+      SPEAKER_VOLUME_STATE_TOPIC,
+      String(speaker_GetVolume()).c_str(),
+      true);
 
     return;
   }
@@ -277,7 +291,7 @@ void homeassistantCallback(
     command += (char)payload[i];
   }
 
-  bool on = (command == "ON");
+  bool command_state = (command == "ON");
 
   // Ищем описание переключателя
   const HASwitch* sw = nullptr;
@@ -295,23 +309,38 @@ void homeassistantCallback(
   if (sw == nullptr) {
     return;
   }
+  // Проверяем допустимость MQTT-команды
+
+  if (length == 2 && memcmp(payload, "ON", 2) == 0) {
+
+    command_state = true;
+
+  } else if (length == 3 && memcmp(payload, "OFF", 3) == 0) {
+
+    command_state = false;
+
+  } else {
+
+    logError("Некорректная MQTT-команда переключателя");
+    return;
+  }
 
   // Выполняем команду
   if (sw->relay) {
 
-    SetRelay(
+    SetRelayManual(
       sw->channel,
-      on);
+      command_state);
 
   } else {
 
-    SetPowerKey(
+    SetPowerKeyManual(
       sw->channel,
-      on);
+      command_state);
   }
 
   // Отправляем подтверждение состояния
-  publishState(*sw, on);
+  publishState(*sw, command_state);
 }
 
 void homeassistant_Loop() {

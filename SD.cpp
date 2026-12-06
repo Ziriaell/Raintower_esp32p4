@@ -8,8 +8,11 @@
 static bool sdAvailable = false;
 
 bool SD_Init() {
+
+  // Сбрасываем состояние перед повторной инициализацией
+  sdAvailable = false;
+
   Serial.println("Инициализация SD-карты");
-  // logInfo("Инициализация SD-карты");
 
   // Включаем питание карты
   pinMode(SD_POWER_PIN, OUTPUT);
@@ -23,24 +26,29 @@ bool SD_Init() {
         SDMMC_D1,
         SDMMC_D2,
         SDMMC_D3)) {
+
     Serial.println("Конфигурация контактов SD-карты не верная!");
     logError("Конфигурация контактов SD-карты не верная!");
+
     return false;
-    sdAvailable = false;
   }
 
-  if (!SD_MMC.begin("/sdcard", true)) {  // true = 1-bit mode fallback
+  if (!SD_MMC.begin("/sdcard", true)) {
+
     Serial.println("Инициализация SD-карты не удалась!");
     logError("Инициализация SD-карты не удалась!");
+
     return false;
-    sdAvailable = false;
   }
-  
+
   Serial.println("SD-карта инициализирована");
   logInfo("SD-карта инициализирована");
+
   sdAvailable = true;
+
   return true;
 }
+
 bool isSDReady() {
   return sdAvailable;
 }

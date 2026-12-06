@@ -11,12 +11,14 @@
 
 int supplementMinutes = 0;
 int lastSyncedDay = -1;
-bool lightOn = false;
 
 int sunriseMinutesToday = 0;
 int sunsetMinutesToday = 0;
 int morningSupplementMinutes = 0;
 int eveningSupplementMinutes = 0;
+
+static bool powerKeyManual[5] = { false };
+static bool relayManual[3] = { false };
 
 SunSet sun;
 iarduino_I2C_Relay POWER_KEYS(POWER_KEYS_ADDRESS);
@@ -41,7 +43,7 @@ static void calculateLightingNeeds(DateTime now) {
   // Делим дополнительное освещение между утром и вечером.
   morningSupplementMinutes = supplementMinutes / 2;
   eveningSupplementMinutes =
-      supplementMinutes - morningSupplementMinutes;
+    supplementMinutes - morningSupplementMinutes;
 
   Serial.println("========== LIGHTING CALCULATION ==========");
   Serial.printf("Date: %04d-%02d-%02d\n",
@@ -91,24 +93,23 @@ static void controlLighting(DateTime now) {
   int currentMinutes = now.hour() * 60 + now.minute();
 
   int morningStart =
-      sunriseMinutesToday - morningSupplementMinutes;
+    sunriseMinutesToday - morningSupplementMinutes;
   int morningEnd = sunriseMinutesToday;
 
   int eveningStart = sunsetMinutesToday;
   int eveningEnd =
-      sunsetMinutesToday + eveningSupplementMinutes;
+    sunsetMinutesToday + eveningSupplementMinutes;
 
   bool morningWindow =
-      morningSupplementMinutes > 0 &&
-      currentMinutes >= morningStart &&
-      currentMinutes < morningEnd;
+    morningSupplementMinutes > 0 && currentMinutes >= morningStart && currentMinutes < morningEnd;
 
   bool eveningWindow =
-      eveningSupplementMinutes > 0 &&
-      currentMinutes >= eveningStart &&
-      currentMinutes < eveningEnd;
+    eveningSupplementMinutes > 0 && currentMinutes >= eveningStart && currentMinutes < eveningEnd;
 
   bool shouldLight = morningWindow || eveningWindow;
+
+  // Получаем фактическое состояние силового ключа
+  bool actualLightState = GetPowerKey(LIGHT_PIN_CHANNEL);
 
   // Диагностика не чаще одного раза в минуту
   static unsigned long lastLightDiagnostic = 0;
@@ -137,31 +138,29 @@ static void controlLighting(DateTime now) {
     Serial.printf("Should light: %s\n",
                   shouldLight ? "YES" : "NO");
 
-    Serial.printf("Current lightOn state: %s\n",
-                  lightOn ? "ON" : "OFF");
+    Serial.printf("Actual light state: %s\n",
+                  actualLightState ? "ON" : "OFF");
 
     Serial.println("------------------------------------------");
   }
 
-  if (shouldLight) {
-    if (!lightOn) {
-      SetPowerKey(LIGHT_PIN_CHANNEL, HIGH);
-      lightOn = true;
+  // Сравниваем расписание с фактическим состоянием ключа
+  if (actualLightState != shouldLight) {
 
+    SetPowerKey(LIGHT_PIN_CHANNEL, shouldLight);
+
+    if (shouldLight) {
       Serial.println("Досветка включена");
       logInfo("Досветка включена");
-      mqtt_client.publish(
-          "home/aeroponic/switch/led1/state", "ON", true);
-    }
-  } else {
-    if (lightOn) {
-      SetPowerKey(LIGHT_PIN_CHANNEL, LOW);
-      lightOn = false;
 
+      mqtt_client.publish(
+        "home/aeroponic/switch/led1/state", "ON", true);
+    } else {
       Serial.println("Досветка выключена");
       logInfo("Досветка выключена");
+
       mqtt_client.publish(
-          "home/aeroponic/switch/led1/state", "OFF", true);
+        "home/aeroponic/switch/led1/state", "OFF", true);
     }
   }
 }
@@ -177,6 +176,9 @@ void actuators_Init() {
 }
 
 void actuators_Loop(DateTime now) {
+  if (!isTimeValid()) {
+    return;
+  }
   // Расчёт расписания при старте и при смене даты
   static int lastYear = -1;
   static int lastMonth = -1;
@@ -201,26 +203,25 @@ void actuators_Loop(DateTime now) {
   }
 }
 
-// void SetPowerKey(uint8_t channel, bool state) {
-//   if (channel < 1 || channel > 4)
-//     return;
-
-//   POWER_KEYS.digitalWrite(channel, state);
-// }
-
-// void SetRelay(uint8_t channel, bool state) {
-//   if (channel < 1 || channel > 2)
-//     return;
-
-//   RELAY.digitalWrite(channel, state);
-// }
-
 void SetPowerKey(uint8_t channel, bool state) {
 
   if (channel < 1 || channel > 4)
     return;
 
   bool previousState = GetPowerKey(channel);
+
+  // Ручной режим имеет приоритет,
+  // пока автоматике не потребуется изменить состояние
+  if (powerKeyManual[channel]) {
+    if (previousState == state)
+      return;
+
+    powerKeyManual[channel] = false;
+
+    Serial.printf(
+      "PowerKey %d: ручной режим завершен\n",
+      channel);
+  }
 
   POWER_KEYS.digitalWrite(channel, state);
 
@@ -236,6 +237,55 @@ void SetRelay(uint8_t channel, bool state) {
 
   bool previousState = GetRelay(channel);
 
+  // Ручной режим имеет приоритет,
+  // пока автоматике не потребуется изменить состояние
+  if (relayManual[channel]) {
+    if (previousState == state)
+      return;
+
+    relayManual[channel] = false;
+
+    Serial.printf(
+      "Relay %d: ручной режим завершен\n",
+      channel);
+  }
+
+  RELAY.digitalWrite(channel, state);
+
+  if (previousState != state) {
+    speaker_Play(state);
+  }
+}
+
+void SetPowerKeyManual(uint8_t channel, bool state) {
+
+  if (channel < 1 || channel > 4)
+    return;
+
+  bool previousState = GetPowerKey(channel);
+
+  // Активируем ручной режим для этого канала
+  powerKeyManual[channel] = true;
+
+  // Напрямую управляем силовым ключом
+  POWER_KEYS.digitalWrite(channel, state);
+
+  if (previousState != state) {
+    speaker_Play(state);
+  }
+}
+
+void SetRelayManual(uint8_t channel, bool state) {
+
+  if (channel < 1 || channel > 2)
+    return;
+
+  bool previousState = GetRelay(channel);
+
+  // Активируем ручной режим для этого канала
+  relayManual[channel] = true;
+
+  // Напрямую управляем реле
   RELAY.digitalWrite(channel, state);
 
   if (previousState != state) {

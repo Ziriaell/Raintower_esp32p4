@@ -13,6 +13,9 @@ void actuators_Loop(DateTime now);
 void SetPowerKey(uint8_t channel, bool state);
 void SetRelay(uint8_t channel, bool state);
 
+void SetPowerKeyManual(uint8_t channel, bool state);
+void SetRelayManual(uint8_t channel, bool state);
+
 bool GetPowerKey(uint8_t channel);
 bool GetRelay(uint8_t channel);
 

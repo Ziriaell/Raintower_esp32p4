@@ -57,7 +57,6 @@ void setup() {
   lcd.print("Wifi Started");
   rtc_Init();
   set_Rtc();
-  loggerSetRTCReady(true);
   ds18b20_Init();
   sensors_Init();
   actuators_Init();
@@ -76,31 +75,42 @@ void setup() {
 
 void loop() {
   now_millis = millis();
-  DateTime now = getNow();
+
   network_Loop();
+  rtc_Loop();
+
   mqtt_Loop();
   OTA_Loop();
+
   sensors_Loop();
-  actuators_Loop(now);
   homeassistant_Loop();
+
+  DateTime now = getNow();
+  actuators_Loop(now);
+
   telemetry_Loop();
   lcd_Loop();
 
   if (now_millis - lastMsg > SENDING_INTERVAL_MINUTES * 60000) {
     lastMsg = now_millis;
 
-    static int previousDay = -1;
-    if (now.day() != previousDay) {
-      previousDay = now.day();
-      lastSyncedDay = -1;
-    }
+    if (isTimeValid()) {
+      static int previousDay = -1;
 
-    if ((now.dayOfTheWeek() == 0 || now.dayOfTheWeek() == 4) && lastSyncedDay != now.day()) {
+      if (now.day() != previousDay) {
+        previousDay = now.day();
+        lastSyncedDay = -1;
+      }
 
-      Serial.println("Cинхронизация времени");
-      logInfo("Синхронизация времени");
-      syncRTCwithNTP();
-      lastSyncedDay = now.day();
+      if ((now.dayOfTheWeek() == 0 || now.dayOfTheWeek() == 4) && lastSyncedDay != now.day()) {
+
+        Serial.println("Синхронизация времени");
+        logInfo("Синхронизация времени");
+
+        if (syncRTCwithNTP()) {
+          lastSyncedDay = now.day();
+        }
+      }
     }
   }
   watchdog_Reset();

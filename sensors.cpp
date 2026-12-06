@@ -13,6 +13,14 @@
 float PH, EC, TDS;
 float Water_temperature, Air_temperature, Air_humidity;
 
+bool PH_Valid = false;
+bool EC_Valid = false;
+bool TDS_Valid = false;
+
+bool WaterTemp_Valid = false;
+bool AirTemp_Valid = false;
+bool AirHumidity_Valid = false;
+
 bool sensorsReady = false;
 
 Adafruit_AHT10 aht;
@@ -22,34 +30,60 @@ iarduino_I2C_TDS tds(TDS_SENSOR_ADDRESS);
 
 // ===== MEDIAN FILTER =====
 
+
 class MedianFilter {
 
 private:
 
   float buffer[NUM_READ];
-  int count;
+  uint8_t index;
+  uint8_t count;
 
 public:
 
   MedianFilter() {
-    for (int i = 0; i < NUM_READ; i++) {
+    index = 0;
+    count = 0;
+
+    for (uint8_t i = 0; i < NUM_READ; i++) {
       buffer[i] = 0.0;
     }
-    count = 0;
   }
 
   float update(float newVal) {
-    buffer[count] = newVal;
-    count = (count + 1) % NUM_READ;
-    float sorted[NUM_READ];
-    memcpy(sorted, buffer, sizeof(buffer));
-    std::sort(sorted, sorted + NUM_READ);
-    
-    if (NUM_READ % 2 == 0) {
-      return (sorted[NUM_READ / 2 - 1] + sorted[NUM_READ / 2]) / 2.0;
-    } else {
-      return sorted[NUM_READ / 2];
+
+    buffer[index] = newVal;
+
+    index = (index + 1) % NUM_READ;
+
+    if (count < NUM_READ) {
+      count++;
     }
+
+    float sorted[NUM_READ];
+
+    memcpy(
+      sorted,
+      buffer,
+      count * sizeof(float));
+
+    std::sort(sorted, sorted + count);
+
+    if (count % 2 == 0) {
+
+      return (
+               sorted[count / 2 - 1] + sorted[count / 2])
+             / 2.0;
+
+    } else {
+
+      return sorted[count / 2];
+    }
+  }
+
+  void reset() {
+    index = 0;
+    count = 0;
   }
 };
 
@@ -143,7 +177,7 @@ static void updateSensorData() {
 
   sensors_event_t humidity, temp;
   aht.getEvent(&humidity, &temp);
-  
+
   if (!isnan(temp.temperature)) {
     Air_temperature = temp.temperature;
   }

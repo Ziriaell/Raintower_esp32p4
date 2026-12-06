@@ -15,6 +15,7 @@ static bool wifiWasConnected = false;
 static bool wifiLossTimerStarted = false;
 static unsigned long wifiLostSince = 0;
 static unsigned long lastWifiReconnectAttempt = 0;
+static uint8_t wifiReconnectAttempts = 0;
 
 
 extern void mqtt_Reconnect();
@@ -215,6 +216,7 @@ void network_Loop() {
     wifiLossTimerStarted = false;
     wifiLostSince = 0;
     lastWifiReconnectAttempt = 0;
+    wifiReconnectAttempts = 0;
   }
 
   // Wi-Fi отключен
@@ -233,19 +235,30 @@ void network_Loop() {
     }
 
     // Через 10 секунд начинаем повторные попытки подключения
-    if (wifiLossTimerStarted &&
-        millis() - wifiLostSince >= 10000) {
+    if (wifiLossTimerStarted && millis() - wifiLostSince >= 10000) {
 
       // Повторяем попытку каждые 15 секунд
-      if (lastWifiReconnectAttempt == 0 ||
-          millis() - lastWifiReconnectAttempt >= 15000) {
+      if (lastWifiReconnectAttempt == 0 || millis() - lastWifiReconnectAttempt >= 15000) {
 
         lastWifiReconnectAttempt = millis();
 
-        Serial.println("Попытка восстановления Wi-Fi...");
-        logInfo("Попытка восстановления Wi-Fi");
+        if (wifiReconnectAttempts < 3) {
 
-        WiFi.reconnect();
+          Serial.println("Попытка восстановления Wi-Fi...");
+          logInfo("Попытка восстановления Wi-Fi");
+
+          WiFi.reconnect();
+          wifiReconnectAttempts++;
+
+        } else {
+
+          Serial.println("Повторный запуск подключения Wi-Fi...");
+          logInfo("Повторный запуск подключения Wi-Fi");
+
+          WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+          wifiReconnectAttempts = 0;
+        }
       }
     }
   }

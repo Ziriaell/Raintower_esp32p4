@@ -69,7 +69,6 @@ static esp_err_t initCodec() {
     nullptr);
 }
 
-
 // ===== ГЕНЕРАЦИЯ ЗВУКА =====
 
 static void playTone(float frequency, uint32_t duration_ms) {
@@ -121,7 +120,6 @@ static void playTone(float frequency, uint32_t duration_ms) {
     played_samples += chunk;
   }
 }
-
 
 // ===== ФОНОВАЯ ЗАДАЧА =====
 

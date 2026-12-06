@@ -8,7 +8,9 @@ extern unsigned long lastNtpMillis;
 extern DateTime lastNtpTime;
 
 void rtc_Init();
+void rtc_Loop();
 void set_Rtc();
+
 bool syncRTCwithNTP();
 bool isTimeValid();
 DateTime getNow();
